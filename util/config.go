@@ -55,6 +55,8 @@ type Config struct {
 	Vars                  string
 	VarsInline            string
 	DisabledResourceTypes []string
+	AWSRegion             string
+	AWSProfile            string
 }
 
 // TimeOutMilliSeconds is the timeout as milliseconds

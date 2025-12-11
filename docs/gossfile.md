@@ -134,6 +134,13 @@ with arguments such as:
 * [process](#process)
 * [service](#service)
 * [user](#user)
+* [AWS Resources](#aws-resources)
+  * [aws-lambda](#aws-lambda)
+  * [aws-kms](#aws-kms)
+  * [aws-ecr](#aws-ecr)
+  * [aws-eventbridge](#aws-eventbridge)
+  * [aws-alarm](#aws-alarm)
+  * [aws-chatbot](#aws-chatbot)
 
 ### addr
 
@@ -579,6 +586,270 @@ user:
 
 !!! note
     This check is inspecting the contents of local passwd file `/etc/passwd`, this does not validate remote users (e.g. LDAP).
+
+## AWS Resources
+
+Goss supports validating AWS resources by querying AWS APIs. This allows you to verify that your cloud infrastructure is configured correctly alongside your system configuration tests.
+
+### AWS Authentication
+
+AWS resources use the AWS SDK v2 default credential chain for authentication. Credentials are automatically detected from:
+
+1. Environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`)
+2. Shared credentials file (`~/.aws/credentials`)
+3. IAM roles (when running on EC2, ECS, or Lambda)
+
+You can optionally specify the AWS region and profile in your goss configuration or via environment variables:
+
+```bash
+# Using environment variables
+export AWS_REGION=us-east-1
+export AWS_PROFILE=myprofile
+goss validate
+
+# Or specify in command line
+AWS_REGION=us-east-1 goss validate
+```
+
+!!! note
+    If no region is specified, the AWS SDK will use its default region resolution (checking `AWS_REGION` environment variable, then `~/.aws/config`).
+
+### Required IAM Permissions
+
+To validate AWS resources, your IAM user or role needs appropriate read permissions for each service:
+
+* **Lambda**: `lambda:GetFunction`, `lambda:GetFunctionConfiguration`
+* **KMS**: `kms:DescribeKey`, `kms:GetKeyRotationStatus`
+* **ECR**: `ecr:DescribeRepositories`, `ecr:DescribeImages`
+* **EventBridge**: `events:DescribeRule`
+* **CloudWatch Alarms**: `cloudwatch:DescribeAlarms`
+* **Chatbot**: `chatbot:DescribeSlackChannelConfigurations`
+
+### aws-lambda
+
+Validates AWS Lambda function configuration.
+
+```yaml
+aws-lambda:
+  my-function:
+    # required attributes
+    exists: true
+    # optional attributes
+    # defaults to hash key (function name or ARN)
+    function-name: my-function
+    runtime: python3.11
+    memory-size: 512
+    timeout: 30
+    handler: index.handler
+    environment:
+      ENV: production
+      DEBUG: "false"
+    skip: false
+```
+
+You can use the function name or full ARN as the resource key. The `environment` attribute supports [advanced matchers](#advanced-matchers) for flexible validation.
+
+!!! example "Using goss add"
+    ```bash
+    goss add aws-lambda my-function
+    ```
+
+### aws-kms
+
+Validates AWS KMS key configuration and state.
+
+```yaml
+aws-kms:
+  my-key:
+    # required attributes
+    exists: true
+    # optional attributes
+    # defaults to hash key (key ID or ARN)
+    key-id: alias/my-key
+    key-state: Enabled
+    key-usage: ENCRYPT_DECRYPT
+    enabled: true
+    rotation-enabled: true
+    skip: false
+```
+
+You can specify the key using its ID, ARN, or alias (e.g., `alias/my-key`).
+
+!!! example "Using goss add"
+    ```bash
+    goss add aws-kms alias/my-key
+    ```
+
+### aws-ecr
+
+Validates AWS ECR repository configuration.
+
+```yaml
+aws-ecr:
+  my-repo:
+    # required attributes
+    exists: true
+    # optional attributes
+    # defaults to hash key (repository name)
+    repository-name: my-repo
+    scan-on-push: true
+    image-tag-mutability: IMMUTABLE
+    image-count:
+      gt: 0
+    skip: false
+```
+
+The `image-count` attribute supports [numeric matchers](#numeric-matchers) for flexible validation.
+
+!!! example "Using goss add"
+    ```bash
+    goss add aws-ecr my-repo
+    ```
+
+### aws-eventbridge
+
+Validates AWS EventBridge rule configuration.
+
+```yaml
+aws-eventbridge:
+  my-rule:
+    # required attributes
+    exists: true
+    # optional attributes
+    # defaults to hash key (rule name)
+    rule-name: my-rule
+    enabled: true
+    state: ENABLED
+    event-pattern:
+      source:
+        - aws.ec2
+      detail-type:
+        - "EC2 Instance State-change Notification"
+    # For scheduled rules
+    schedule-expression: "rate(5 minutes)"
+    skip: false
+```
+
+EventBridge rules can be either event-based (with `event-pattern`) or schedule-based (with `schedule-expression`). The `event-pattern` is validated as a JSON structure.
+
+!!! example "Using goss add"
+    ```bash
+    goss add aws-eventbridge my-rule
+    ```
+
+### aws-alarm
+
+Validates AWS CloudWatch Alarm configuration and state.
+
+```yaml
+aws-alarm:
+  my-alarm:
+    # required attributes
+    exists: true
+    # optional attributes
+    # defaults to hash key (alarm name)
+    alarm-name: my-alarm
+    state: OK
+    metric-name: CPUUtilization
+    comparison-operator: GreaterThanThreshold
+    threshold: 80
+    actions-enabled: true
+    skip: false
+```
+
+The `state` attribute can be `OK`, `ALARM`, or `INSUFFICIENT_DATA`. The `threshold` attribute supports [numeric matchers](#numeric-matchers).
+
+!!! example "Using goss add"
+    ```bash
+    goss add aws-alarm my-alarm
+    ```
+
+### aws-chatbot
+
+Validates AWS Chatbot configuration for Slack or Microsoft Teams.
+
+```yaml
+aws-chatbot:
+  arn:aws:chatbot::123456789012:chat-configuration/slack/my-config:
+    # required attributes
+    exists: true
+    # optional attributes
+    # defaults to hash key (configuration ARN)
+    configuration-arn: arn:aws:chatbot::123456789012:chat-configuration/slack/my-config
+    configuration-name: my-slack-channel
+    iam-role-arn: arn:aws:iam::123456789012:role/ChatbotRole
+    sns-topic-arns:
+      - arn:aws:sns:us-east-1:123456789012:my-topic
+    skip: false
+```
+
+The `sns-topic-arns` attribute supports [array matchers](#array-matchers) for flexible validation.
+
+!!! example "Using goss add"
+    ```bash
+    goss add aws-chatbot arn:aws:chatbot::123456789012:chat-configuration/slack/my-config
+    ```
+
+### AWS Resource Error Handling
+
+When validating AWS resources, Goss distinguishes between different types of errors:
+
+* **Resource not found**: Treated as a validation failure (not a system error). The `exists` attribute will be `false`.
+* **Permission errors**: Reported as system errors with clear IAM permission messages.
+* **Network/timeout errors**: Reported as system errors with context about the failure.
+* **Rate limiting**: Reported as system errors indicating API rate limits were exceeded.
+
+!!! example "Complete AWS resources example"
+    ```yaml
+    aws-lambda:
+      my-api-function:
+        exists: true
+        runtime: python3.11
+        memory-size:
+          ge: 512
+        timeout:
+          le: 30
+        environment:
+          and:
+            - have-key: ENV
+            - have-key: DATABASE_URL
+
+    aws-kms:
+      alias/my-encryption-key:
+        exists: true
+        key-state: Enabled
+        rotation-enabled: true
+
+    aws-ecr:
+      my-app-repo:
+        exists: true
+        scan-on-push: true
+        image-tag-mutability: IMMUTABLE
+        image-count:
+          gt: 0
+
+    aws-eventbridge:
+      my-scheduled-task:
+        exists: true
+        enabled: true
+        schedule-expression: "rate(1 hour)"
+
+    aws-alarm:
+      high-cpu-alarm:
+        exists: true
+        state: OK
+        metric-name: CPUUtilization
+        threshold:
+          le: 80
+        actions-enabled: true
+
+    aws-chatbot:
+      arn:aws:chatbot::123456789012:chat-configuration/slack/alerts:
+        exists: true
+        configuration-name: production-alerts
+        sns-topic-arns:
+          contain-element: arn:aws:sns:us-east-1:123456789012:critical-alerts
+    ```
 
 ## Matchers
 

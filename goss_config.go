@@ -24,6 +24,13 @@ type GossConfig struct {
 	Interfaces   resource.InterfaceMap   `json:"interface,omitempty" yaml:"interface,omitempty"`
 	HTTPs        resource.HTTPMap        `json:"http,omitempty" yaml:"http,omitempty"`
 	Matchings    resource.MatchingMap    `json:"matching,omitempty" yaml:"matching,omitempty"`
+	// AWS Resources
+	AWSLambdas      resource.AWSLambdaMap      `json:"aws-lambda,omitempty" yaml:"aws-lambda,omitempty"`
+	AWSKMSs         resource.AWSKMSMap         `json:"aws-kms,omitempty" yaml:"aws-kms,omitempty"`
+	AWSECRs         resource.AWSECRMap         `json:"aws-ecr,omitempty" yaml:"aws-ecr,omitempty"`
+	AWSEventBridges resource.AWSEventBridgeMap `json:"aws-eventbridge,omitempty" yaml:"aws-eventbridge,omitempty"`
+	AWSAlarms       resource.AWSAlarmMap       `json:"aws-alarm,omitempty" yaml:"aws-alarm,omitempty"`
+	AWSChatbots     resource.AWSChatbotMap     `json:"aws-chatbot,omitempty" yaml:"aws-chatbot,omitempty"`
 }
 
 func NewGossConfig() *GossConfig {
@@ -44,6 +51,13 @@ func NewGossConfig() *GossConfig {
 		Interfaces:   make(resource.InterfaceMap),
 		HTTPs:        make(resource.HTTPMap),
 		Matchings:    make(resource.MatchingMap),
+		// AWS Resources
+		AWSLambdas:      make(resource.AWSLambdaMap),
+		AWSKMSs:         make(resource.AWSKMSMap),
+		AWSECRs:         make(resource.AWSECRMap),
+		AWSEventBridges: make(resource.AWSEventBridgeMap),
+		AWSAlarms:       make(resource.AWSAlarmMap),
+		AWSChatbots:     make(resource.AWSChatbotMap),
 	}
 }
 
@@ -109,6 +123,31 @@ func (c *GossConfig) Merge(g2 GossConfig) {
 	for k, v := range g2.Matchings {
 		mergeType(c.Matchings, "matching", k, v)
 	}
+
+	// AWS Resources
+	for k, v := range g2.AWSLambdas {
+		mergeType(c.AWSLambdas, "aws-lambda", k, v)
+	}
+
+	for k, v := range g2.AWSKMSs {
+		mergeType(c.AWSKMSs, "aws-kms", k, v)
+	}
+
+	for k, v := range g2.AWSECRs {
+		mergeType(c.AWSECRs, "aws-ecr", k, v)
+	}
+
+	for k, v := range g2.AWSEventBridges {
+		mergeType(c.AWSEventBridges, "aws-eventbridge", k, v)
+	}
+
+	for k, v := range g2.AWSAlarms {
+		mergeType(c.AWSAlarms, "aws-alarm", k, v)
+	}
+
+	for k, v := range g2.AWSChatbots {
+		mergeType(c.AWSChatbots, "aws-chatbot", k, v)
+	}
 }
 
 func mergeType[V any](m map[string]V, t, k string, v V) {
@@ -136,6 +175,13 @@ func (c *GossConfig) Resources() []resource.Resource {
 		c.Mounts,
 		c.Interfaces,
 		c.Matchings,
+		// AWS Resources
+		c.AWSLambdas,
+		c.AWSKMSs,
+		c.AWSECRs,
+		c.AWSEventBridges,
+		c.AWSAlarms,
+		c.AWSChatbots,
 	)
 
 	for _, m := range gm {

@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"sync"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/goss-org/GOnetstat"
+
 	// This needs a better name
 	"github.com/goss-org/go-ps"
 
@@ -20,25 +22,33 @@ type Resource interface {
 }
 
 type System struct {
-	NewPackage     func(context.Context, string, *System, util2.Config) Package
-	NewFile        func(context.Context, string, *System, util2.Config) File
-	NewAddr        func(context.Context, string, *System, util2.Config) Addr
-	NewPort        func(context.Context, string, *System, util2.Config) Port
-	NewService     func(context.Context, string, *System, util2.Config) Service
-	NewUser        func(context.Context, string, *System, util2.Config) User
-	NewGroup       func(context.Context, string, *System, util2.Config) Group
-	NewCommand     func(context.Context, string, *System, util2.Config) Command
-	NewDNS         func(context.Context, string, *System, util2.Config) DNS
-	NewProcess     func(context.Context, string, *System, util2.Config) Process
-	NewGossfile    func(context.Context, string, *System, util2.Config) Gossfile
-	NewKernelParam func(context.Context, string, *System, util2.Config) KernelParam
-	NewMount       func(context.Context, string, *System, util2.Config) Mount
-	NewInterface   func(context.Context, string, *System, util2.Config) Interface
-	NewHTTP        func(context.Context, string, *System, util2.Config) HTTP
-	ports          map[string][]GOnetstat.Process
-	portsOnce      sync.Once
-	procMap        map[string][]ps.Process
-	procOnce       sync.Once
+	NewPackage        func(context.Context, string, *System, util2.Config) Package
+	NewFile           func(context.Context, string, *System, util2.Config) File
+	NewAddr           func(context.Context, string, *System, util2.Config) Addr
+	NewPort           func(context.Context, string, *System, util2.Config) Port
+	NewService        func(context.Context, string, *System, util2.Config) Service
+	NewUser           func(context.Context, string, *System, util2.Config) User
+	NewGroup          func(context.Context, string, *System, util2.Config) Group
+	NewCommand        func(context.Context, string, *System, util2.Config) Command
+	NewDNS            func(context.Context, string, *System, util2.Config) DNS
+	NewProcess        func(context.Context, string, *System, util2.Config) Process
+	NewGossfile       func(context.Context, string, *System, util2.Config) Gossfile
+	NewKernelParam    func(context.Context, string, *System, util2.Config) KernelParam
+	NewMount          func(context.Context, string, *System, util2.Config) Mount
+	NewInterface      func(context.Context, string, *System, util2.Config) Interface
+	NewHTTP           func(context.Context, string, *System, util2.Config) HTTP
+	NewAWSLambda      func(context.Context, string, *System, util2.Config) AWSLambda
+	NewAWSKMS         func(context.Context, string, *System, util2.Config) AWSKMS
+	NewAWSECR         func(context.Context, string, *System, util2.Config) AWSECR
+	NewAWSEventBridge func(context.Context, string, *System, util2.Config) AWSEventBridge
+	NewAWSAlarm       func(context.Context, string, *System, util2.Config) AWSAlarm
+	NewAWSChatbot     func(context.Context, string, *System, util2.Config) AWSChatbot
+	ports             map[string][]GOnetstat.Process
+	portsOnce         sync.Once
+	procMap           map[string][]ps.Process
+	procOnce          sync.Once
+	awsConfig         *aws.Config
+	awsConfigOnce     sync.Once
 }
 
 func (s *System) Ports() map[string][]GOnetstat.Process {
@@ -60,19 +70,25 @@ func (s *System) ProcMap() (map[string][]ps.Process, error) {
 
 func New(packageManager string) *System {
 	sys := &System{
-		NewFile:        NewDefFile,
-		NewAddr:        NewDefAddr,
-		NewPort:        NewDefPort,
-		NewUser:        NewDefUser,
-		NewGroup:       NewDefGroup,
-		NewCommand:     NewDefCommand,
-		NewDNS:         NewDefDNS,
-		NewProcess:     NewDefProcess,
-		NewGossfile:    NewDefGossfile,
-		NewKernelParam: NewDefKernelParam,
-		NewMount:       NewDefMount,
-		NewInterface:   NewDefInterface,
-		NewHTTP:        NewDefHTTP,
+		NewFile:           NewDefFile,
+		NewAddr:           NewDefAddr,
+		NewPort:           NewDefPort,
+		NewUser:           NewDefUser,
+		NewGroup:          NewDefGroup,
+		NewCommand:        NewDefCommand,
+		NewDNS:            NewDefDNS,
+		NewProcess:        NewDefProcess,
+		NewGossfile:       NewDefGossfile,
+		NewKernelParam:    NewDefKernelParam,
+		NewMount:          NewDefMount,
+		NewInterface:      NewDefInterface,
+		NewHTTP:           NewDefHTTP,
+		NewAWSLambda:      NewDefAWSLambda,
+		NewAWSKMS:         NewDefAWSKMS,
+		NewAWSECR:         NewDefAWSECR,
+		NewAWSEventBridge: NewDefAWSEventBridge,
+		NewAWSAlarm:       NewDefAWSAlarm,
+		NewAWSChatbot:     NewDefAWSChatbot,
 	}
 
 	sys.detectService()
@@ -224,4 +240,60 @@ func isRedhat() bool {
 		return true
 	}
 	return false
+}
+
+// AWS Resource interfaces - these will be implemented in separate files
+
+type AWSLambda interface {
+	Resource
+	FunctionName() string
+	Runtime() (string, error)
+	MemorySize() (int, error)
+	Timeout() (int, error)
+	Handler() (string, error)
+	Environment() (map[string]string, error)
+}
+
+type AWSKMS interface {
+	Resource
+	KeyID() string
+	KeyState() (string, error)
+	KeyUsage() (string, error)
+	Enabled() (bool, error)
+	RotationEnabled() (bool, error)
+}
+
+type AWSECR interface {
+	Resource
+	RepositoryName() string
+	ScanOnPush() (bool, error)
+	ImageTagMutability() (string, error)
+	ImageCount() (int, error)
+}
+
+type AWSEventBridge interface {
+	Resource
+	RuleName() string
+	Enabled() (bool, error)
+	State() (string, error)
+	EventPattern() (string, error)
+	ScheduleExpression() (string, error)
+}
+
+type AWSAlarm interface {
+	Resource
+	AlarmName() string
+	State() (string, error)
+	MetricName() (string, error)
+	ComparisonOperator() (string, error)
+	Threshold() (float64, error)
+	ActionsEnabled() (bool, error)
+}
+
+type AWSChatbot interface {
+	Resource
+	ConfigurationArn() string
+	ConfigurationName() (string, error)
+	IamRoleArn() (string, error)
+	SnsTopicArns() ([]string, error)
 }

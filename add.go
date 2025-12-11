@@ -81,6 +81,18 @@ func AddResource(fileName string, gossConfig GossConfig, resourceName, key strin
 		res, err = gossConfig.Interfaces.AppendSysResource(key, sys, config)
 	case resource.HTTPResourceName:
 		res, err = gossConfig.HTTPs.AppendSysResource(key, sys, config)
+	case resource.AWSLambdaResourceName:
+		res, err = gossConfig.AWSLambdas.AppendSysResource(key, sys, config)
+	case resource.AWSKMSResourceName:
+		res, err = gossConfig.AWSKMSs.AppendSysResource(key, sys, config)
+	case resource.AWSECRResourceName:
+		res, err = gossConfig.AWSECRs.AppendSysResource(key, sys, config)
+	case resource.AWSEventBridgeResourceName:
+		res, err = gossConfig.AWSEventBridges.AppendSysResource(key, sys, config)
+	case resource.AWSAlarmResourceName:
+		res, err = gossConfig.AWSAlarms.AppendSysResource(key, sys, config)
+	case resource.AWSChatbotResourceName:
+		res, err = gossConfig.AWSChatbots.AppendSysResource(key, sys, config)
 	default:
 		err = fmt.Errorf("undefined resource name: %s", resourceName)
 	}
